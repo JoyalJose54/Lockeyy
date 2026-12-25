@@ -32,3 +32,8 @@ Thumbs.db
 decompiled/
 rea_package_summary.json
 constants.json
+
+# Signing keys
+*.keystore
+*.jks
+keystore.properties

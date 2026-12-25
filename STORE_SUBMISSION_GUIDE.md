@@ -14,7 +14,7 @@ This guide contains everything you need to successfully upload and publish **Loc
 | **Target SDK / Min SDK** | `35` (Android 15) / `26` (Android 8.0) |
 | **Keystore File** | `app/release.keystore` |
 | **Key Alias** | `lockeyy` |
-| **Keystore / Key Password** | `REMOVED` |
+| **Keystore / Key Password** | Stored in `keystore.properties` (not committed) |
 | **Validity** | Until Year 2054 (27 Years) |
 
 > [!IMPORTANT]
