@@ -106,6 +106,11 @@ fun LockSettingsScreen(
                     .clip(RoundedCornerShape(22.dp))
                     .clickable {
                         val next = !isEnabled
+                        if (next && !prefs.hasCredential()) {
+                            android.widget.Toast.makeText(context, "Please set a PIN or Pattern first", android.widget.Toast.LENGTH_SHORT).show()
+                            onNavigateToLockType()
+                            return@clickable
+                        }
                         isEnabled = next
                         prefs.isAppLockEnabled = next
                         if (next) {
@@ -138,6 +143,11 @@ fun LockSettingsScreen(
                     Switch(
                         checked = isEnabled,
                         onCheckedChange = { checked ->
+                            if (checked && !prefs.hasCredential()) {
+                                android.widget.Toast.makeText(context, "Please set a PIN or Pattern first", android.widget.Toast.LENGTH_SHORT).show()
+                                onNavigateToLockType()
+                                return@Switch
+                            }
                             isEnabled = checked
                             prefs.isAppLockEnabled = checked
                             if (checked) {

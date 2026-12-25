@@ -128,7 +128,7 @@ Lockeyy/
  │         │    ├── SSecureApp.kt                    # Application root & lifecycle
  │         │    ├── MainActivity.kt                  # Compose navigation router
  │         │    ├── data/
- │         │    │    ├── AppLockPreferences.kt       # Saved settings, with hashed PIN and pattern
+ │         │    │    ├── AppLockPreferences.kt       # Saved settings, with salted PIN and pattern hashes
  │         │    │    └── UnlockedSessionManager.kt   # Runtime session authentication manager
  │         │    ├── model/
  │         │    │    └── Models.kt                   # LockType & AppInfo data definitions
@@ -196,14 +196,15 @@ cd Lockeyy
 ## 🔒 Security & Privacy Notice
 
 * **Zero Cloud Dependence**: Lockeyy runs 100% offline. No internet permissions are used for analytics, tracking, or network communication.
-* **Hashed Credentials**: PINs and patterns are stored as **SHA-256** hashes in private app storage.
+* **Hashed Credentials**: PINs and patterns are stored as salted **PBKDF2** hashes in private app storage.
+* **Limited Attempts**: After five wrong entries you must wait 30 seconds. The wait doubles with each further wrong entry, up to one hour.
 * **Backup Protected**: `android:allowBackup="false"` is enforced to prevent unauthorized extraction of stored credentials via ADB.
 * **Screen Privacy**: `LockScreenActivity` enforces `WindowManager.LayoutParams.FLAG_SECURE`, preventing screenshots, screen recordings, and task switcher preview snooping.
 
 ### Known limitations
 
-* **Set your own PIN or pattern before turning protection on.** Until you do, a built-in default is used.
-* The hashes have no salt and wrong attempts are not limited, so a 4-digit PIN gives basic privacy, not strong security.
+* **The downloadable APK (v1.0.0) is older than this code.** It has a built-in default PIN and pattern until you set your own, and doesn't limit wrong entries. Build from source to get the fixes.
+* Lockeyy's own settings aren't locked. Anyone using your unlocked phone can open Lockeyy and turn it off or change the PIN.
 * Someone who can open Android Settings can turn off the accessibility service or uninstall the app. Lock the Settings app too.
 * Some phones stop background services. Exclude Lockeyy from battery optimisation if locking becomes unreliable.
 

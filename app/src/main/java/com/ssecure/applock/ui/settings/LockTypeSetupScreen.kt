@@ -132,8 +132,6 @@ fun LockTypeSetupScreen(
                             isSelected = selectedType == LockType.PIN,
                             onClick = {
                                 selectedType = LockType.PIN
-                                prefs.lockType = LockType.PIN
-                                SamsungSystemBridge.syncWithSamsungSystem(context, prefs.isAppLockEnabled, LockType.PIN.id)
                                 isSettingNewCreds = true
                             }
                         )
@@ -153,8 +151,6 @@ fun LockTypeSetupScreen(
                             isSelected = selectedType == LockType.PATTERN,
                             onClick = {
                                 selectedType = LockType.PATTERN
-                                prefs.lockType = LockType.PATTERN
-                                SamsungSystemBridge.syncWithSamsungSystem(context, prefs.isAppLockEnabled, LockType.PATTERN.id)
                                 isSettingNewCreds = true
                             }
                         )
@@ -220,6 +216,8 @@ fun LockTypeSetupScreen(
                                         if (confirmPin.length == 4) {
                                             if (confirmPin == firstPin) {
                                                 prefs.setPin(confirmPin)
+                                                prefs.lockType = LockType.PIN
+                                                SamsungSystemBridge.syncWithSamsungSystem(context, prefs.isAppLockEnabled, LockType.PIN.id)
                                                 Toast.makeText(context, "New PIN saved!", Toast.LENGTH_SHORT).show()
                                                 onBack()
                                             } else {
@@ -260,6 +258,8 @@ fun LockTypeSetupScreen(
                                 } else {
                                     if (pattern == firstPattern) {
                                         prefs.setPattern(pattern)
+                                        prefs.lockType = LockType.PATTERN
+                                        SamsungSystemBridge.syncWithSamsungSystem(context, prefs.isAppLockEnabled, LockType.PATTERN.id)
                                         Toast.makeText(context, "New Pattern saved!", Toast.LENGTH_SHORT).show()
                                         onBack()
                                     } else {

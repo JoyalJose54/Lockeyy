@@ -125,6 +125,7 @@ class LockScreenActivity : FragmentActivity() {
                                 false
                             }
                         },
+                        lockoutRemaining = { prefs.lockoutRemaining() },
                         onRequestBiometric = {
                             showBiometricPrompt()
                         },
@@ -198,6 +199,7 @@ class LockScreenActivity : FragmentActivity() {
         val prompt = BiometricPrompt(this, executor, object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                 super.onAuthenticationSucceeded(result)
+                prefs.clearFailedAttempts()
                 onUnlockSuccess()
             }
         })
@@ -238,12 +240,23 @@ fun LockScreenContent(
     isBiometricsAvailable: Boolean,
     onVerifyPin: (String) -> Boolean,
     onVerifyPattern: (String) -> Boolean,
+    lockoutRemaining: () -> Long,
     onRequestBiometric: () -> Unit,
     onCancelClick: () -> Unit
 ) {
     var pinInput by remember { mutableStateOf("") }
     var isError by remember { mutableStateOf(false) }
     var attemptCount by remember { mutableIntStateOf(0) }
+
+    var waitSeconds by remember { mutableIntStateOf(((lockoutRemaining() + 999) / 1000).toInt()) }
+
+    // Count down while too many wrong attempts block further tries
+    LaunchedEffect(attemptCount) {
+        do {
+            waitSeconds = ((lockoutRemaining() + 999) / 1000).toInt()
+            delay(500)
+        } while (waitSeconds > 0)
+    }
 
     LaunchedEffect(isError) {
         if (isError) {
@@ -316,7 +329,9 @@ fun LockScreenContent(
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = if (isError) {
+                text = if (waitSeconds > 0) {
+                    "Too many wrong attempts. Try again in $waitSeconds s."
+                } else if (isError) {
                     "Incorrect credentials. Try again."
                 } else {
                     when (lockType) {
@@ -325,7 +340,7 @@ fun LockScreenContent(
                     }
                 },
                 fontSize = 14.sp,
-                color = if (isError) Color(0xFFEF4444) else Color(0xFF94A3B8)
+                color = if (isError || waitSeconds > 0) Color(0xFFEF4444) else Color(0xFF94A3B8)
             )
         }
 
@@ -344,7 +359,7 @@ fun LockScreenContent(
                     PatternLockView(
                         isError = isError,
                         onPatternCompleted = { pattern ->
-                            val success = onVerifyPattern(pattern)
+                            val success = waitSeconds == 0 && onVerifyPattern(pattern)
                             if (!success) {
                                 isError = true
                                 attemptCount++
@@ -358,7 +373,7 @@ fun LockScreenContent(
                         pinLength = pinInput.length,
                         isError = isError,
                         onDigitClick = { digit ->
-                            if (pinInput.length < 4 && !isError) {
+                            if (pinInput.length < 4 && !isError && waitSeconds == 0) {
                                 val newPin = pinInput + digit
                                 pinInput = newPin
                                 if (newPin.length == 4) {

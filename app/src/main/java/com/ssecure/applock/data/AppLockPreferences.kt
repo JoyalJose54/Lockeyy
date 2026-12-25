@@ -2,18 +2,26 @@ package com.ssecure.applock.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.SystemClock
 import com.ssecure.applock.model.LockType
-import java.security.MessageDigest
 
 class AppLockPreferences(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     var isAppLockEnabled: Boolean
-        get() = prefs.getBoolean(KEY_APP_LOCK_ENABLED, false)
+        // Without a PIN or pattern there would be no way to unlock, so the lock counts as off
+        get() = prefs.getBoolean(KEY_APP_LOCK_ENABLED, false) && hasCredential()
         set(value) = prefs.edit().putBoolean(KEY_APP_LOCK_ENABLED, value).apply()
 
     var lockType: LockType
-        get() = LockType.fromId(prefs.getInt(KEY_LOCK_TYPE, LockType.PIN.id))
+        get() {
+            val chosen = LockType.fromId(prefs.getInt(KEY_LOCK_TYPE, LockType.PIN.id))
+            return when {
+                chosen == LockType.PATTERN && !hasSetPattern() && hasSetPin() -> LockType.PIN
+                chosen != LockType.PATTERN && !hasSetPin() && hasSetPattern() -> LockType.PATTERN
+                else -> chosen
+            }
+        }
         set(value) = prefs.edit().putInt(KEY_LOCK_TYPE, value.id).apply()
 
     var isBiometricsEnabled: Boolean
@@ -42,40 +50,49 @@ class AppLockPreferences(context: Context) {
     }
 
 
-    fun setPin(pin: String) {
-        prefs.edit().putString(KEY_PIN_HASH, hashString(pin)).apply()
-    }
+    fun setPin(pin: String) = saveCredential(KEY_PIN_HASH, pin)
+    fun verifyPin(pin: String): Boolean = verifyCredential(KEY_PIN_HASH, pin)
 
-    fun verifyPin(pin: String): Boolean {
-        val storedHash = prefs.getString(KEY_PIN_HASH, null) ?: return pin == "1234" // Default PIN
-        return storedHash == hashString(pin)
-    }
-
-    fun setPattern(pattern: String) {
-        prefs.edit().putString(KEY_PATTERN_HASH, hashString(pattern)).apply()
-    }
-
-    fun verifyPattern(pattern: String): Boolean {
-        val storedHash = prefs.getString(KEY_PATTERN_HASH, null) ?: return pattern == "012" // Default 3 dots
-        return storedHash == hashString(pattern)
-    }
-
-    fun setPassword(password: String) {
-        prefs.edit().putString(KEY_PASSWORD_HASH, hashString(password)).apply()
-    }
-
-    fun verifyPassword(password: String): Boolean {
-        val storedHash = prefs.getString(KEY_PASSWORD_HASH, null) ?: return false
-        return storedHash == hashString(password)
-    }
+    fun setPattern(pattern: String) = saveCredential(KEY_PATTERN_HASH, pattern)
+    fun verifyPattern(pattern: String): Boolean = verifyCredential(KEY_PATTERN_HASH, pattern)
 
     fun hasSetPin(): Boolean = prefs.contains(KEY_PIN_HASH)
     fun hasSetPattern(): Boolean = prefs.contains(KEY_PATTERN_HASH)
-    fun hasSetPassword(): Boolean = prefs.contains(KEY_PASSWORD_HASH)
+    fun hasCredential(): Boolean = hasSetPin() || hasSetPattern()
 
-    private fun hashString(input: String): String {
-        val bytes = MessageDigest.getInstance("SHA-256").digest(input.toByteArray())
-        return bytes.joinToString("") { "%02x".format(it) }
+    /** Milliseconds until another attempt is allowed, or 0. */
+    fun lockoutRemaining(): Long {
+        val failures = prefs.getInt(KEY_FAILED_ATTEMPTS, 0)
+        val lastFailure = prefs.getLong(KEY_LAST_FAILURE, 0L)
+        val now = SystemClock.elapsedRealtime()
+        if (failures > 0 && AttemptLimiter.hasRebooted(lastFailure, now)) {
+            prefs.edit().putLong(KEY_LAST_FAILURE, now).commit()
+        }
+        return AttemptLimiter.remaining(failures, lastFailure, now)
+    }
+
+    fun clearFailedAttempts() {
+        prefs.edit().remove(KEY_FAILED_ATTEMPTS).remove(KEY_LAST_FAILURE).apply()
+    }
+
+    private fun saveCredential(key: String, value: String) {
+        prefs.edit().putString(key, CredentialHasher.hash(value)).apply()
+    }
+
+    private fun verifyCredential(key: String, value: String): Boolean {
+        val stored = prefs.getString(key, null) ?: return false
+        if (lockoutRemaining() > 0) return false
+        if (!CredentialHasher.verify(value, stored)) {
+            // commit() so that closing the app straight away doesn't lose the count
+            prefs.edit()
+                .putInt(KEY_FAILED_ATTEMPTS, prefs.getInt(KEY_FAILED_ATTEMPTS, 0) + 1)
+                .putLong(KEY_LAST_FAILURE, SystemClock.elapsedRealtime())
+                .commit()
+            return false
+        }
+        if (CredentialHasher.isLegacy(stored)) saveCredential(key, value)
+        clearFailedAttempts()
+        return true
     }
 
     companion object {
@@ -86,7 +103,8 @@ class AppLockPreferences(context: Context) {
         private const val KEY_LOCKED_PACKAGES = "locked_packages"
         private const val KEY_PIN_HASH = "pin_hash"
         private const val KEY_PATTERN_HASH = "pattern_hash"
-        private const val KEY_PASSWORD_HASH = "password_hash"
+        private const val KEY_FAILED_ATTEMPTS = "failed_attempts"
+        private const val KEY_LAST_FAILURE = "last_failure_elapsed"
 
         @Volatile
         private var instance: AppLockPreferences? = null
