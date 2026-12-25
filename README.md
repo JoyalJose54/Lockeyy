@@ -12,9 +12,11 @@
 
 <br/>
 
-**Lockeyy** is an authentic, production-grade reconstruction of modern app locking security. Built using modern Android architecture, Jetpack Compose, and zero-latency hardware overlays, it brings seamless app locking and biometric security to **any Android smartphone running Android 8.0 through Android 15**.
+**Lockeyy** locks the apps you choose behind a PIN, pattern, fingerprint or face. It is written from scratch in Kotlin and Jetpack Compose, with a design inspired by Samsung's S Secure, and targets **Android 8.0 to Android 15**.
 
-[Download Pre-Built APK](#-quick-download) • [Key Features](#-features) • [Reverse Engineering Insights](#-reverse-engineering-insights) • [Zero Sneak-Peek Architecture](#-zero-sneak-peek-architecture) • [Battery & Efficiency](#-battery-efficiency)
+*An independent learning project, not affiliated with or endorsed by Samsung.*
+
+[Download Pre-Built APK](#-quick-download--installation) • [Key Features](#-features-at-a-glance) • [Reverse Engineering Insights](#-reverse-engineering-insights-rea--jadx) • [Zero Sneak-Peek Architecture](#%EF%B8%8F-zero-sneak-peek-architecture) • [Battery & Efficiency](#-battery--efficiency)
 
 </div>
 
@@ -25,10 +27,12 @@
 | Feature | Description |
 | :--- | :--- |
 | 🎨 **Authentic OneUI Design** | Curated AMOLED black (`#000000`) theme, sleek Lockeyy branding, native SwitchBars, and grouped preference sections. |
-| ⚡ **Zero-Latency Shield** | Real-time `TYPE_ACCESSIBILITY_OVERLAY` and `FLAG_ACTIVITY_NO_ANIMATION` pipeline that eliminates the 300–500ms "sneak-peek" frame leak present in other third-party app lockers. |
-| 👆 **Multi-Factor Unlock** | Native **Fingerprint/Face BiometricPrompt**, authentic OneUI Alphanumeric **PIN Dialer** (with dialer subtexts), and a sleek 3x3 **Pattern Grid** with tactile haptic feedback. |
-| 🔋 **< 0.5% Battery Usage** | 100% **event-driven** architecture. No background polling loops, no CPU wake-locks, and full compatibility with Android Doze deep sleep. |
-| 🌉 **Samsung System Bridge** | On Samsung Galaxy devices, automatically synchronizes with `Settings.Secure` system keys and broadcasts OEM status intents to the OneUI Launcher. |
+| ⚡ **Instant Shield** | As soon as a locked app opens, an accessibility overlay covers it while the lock screen loads, to keep its contents from showing. |
+| 👆 **Multi-Factor Unlock** | Native **Fingerprint/Face BiometricPrompt**, authentic OneUI Alphanumeric **4-digit PIN Dialer** (with dialer subtexts), and a sleek 3x3 **Pattern Grid** with tactile haptic feedback. |
+| 🔋 **Event-Driven Detection** | The accessibility service reacts to window changes and uses no wake-locks. A fallback service also checks the current app four times a second while protection is on. |
+| 🔍 **App Picker** | Searchable list of installed apps with a switch for each one. |
+| 🔁 **Automatic Re-lock** | Unlocked apps lock again when the screen turns off, and protection restarts after a reboot. |
+| 🌉 **Samsung System Bridge** | On Samsung Galaxy devices, tries to share the lock status with the OneUI launcher. Samsung may block this for ordinary apps. |
 
 ---
 
@@ -57,7 +61,7 @@ s_secure-v5.0.10.apk
 
 Traditional third-party app lockers on Google Play suffer from a notorious flaw: **the target app interface flashes for 300–600ms before the lock screen appears**.
 
-Lockeyy solves this through a multi-stage hardware overlay pipeline:
+Lockeyy reduces this by showing an overlay as soon as Android reports the new window:
 
 ```mermaid
 sequenceDiagram
@@ -72,9 +76,9 @@ sequenceDiagram
     User->>Launcher: Taps Protected App
     Launcher->>OS: startActivity(TargetPackage)
     OS-->>Service: onAccessibilityEvent (TYPE_WINDOW_STATE_CHANGED)
-    critical 0ms Interception
+    critical Interception
         Service->>OS: Mount Instant Hardware Shield (TYPE_ACCESSIBILITY_OVERLAY)
-        OS->>Shield: Canvas instantly covered before first frame render
+        OS->>Shield: Cover the app window
     end
     Service->>LockUI: startActivity(FLAG_ACTIVITY_NO_ANIMATION)
     LockUI->>OS: Render Pin/Pattern/Biometric Screen
@@ -102,15 +106,15 @@ Unlike generic app lockers with artificial card shadows and loud gradients, Lock
 
 ---
 
-## 🔋 Battery & Efficiency Benchmark
+## 🔋 Battery & Efficiency
 
-| Metric | Lockeyy | Standard App Lockers |
-| :--- | :--- | :--- |
-| **Daily Battery Drain** | **< 0.5%** | 5.0% – 15.0% |
-| **Detection Method** | **Event-Driven Push** (`AccessibilityService`) | Polling Loop (`while(true) Thread.sleep(100)`) |
-| **Idle CPU Utilization** | **0.00%** | Continuous CPU wakeups |
-| **Doze Deep Sleep** | **100% Compatible** (No WakeLocks) | Frequently prevented by background workers |
-| **RAM Footprint** | **~28 MB** | ~90 MB – 140 MB |
+| | How Lockeyy works |
+| :--- | :--- |
+| **Main detection** | Window events from `AccessibilityService` |
+| **Fallback detection** | Usage Stats, checked every 250 ms while protection is on |
+| **Wake-locks** | None |
+
+Battery and memory use have not been measured yet, so no figures are given.
 
 ---
 
@@ -124,7 +128,7 @@ Lockeyy/
  │         │    ├── SSecureApp.kt                    # Application root & lifecycle
  │         │    ├── MainActivity.kt                  # Compose navigation router
  │         │    ├── data/
- │         │    │    ├── AppLockPreferences.kt       # Persistent encrypted settings (SHA-256)
+ │         │    │    ├── AppLockPreferences.kt       # Saved settings, with hashed PIN and pattern
  │         │    │    └── UnlockedSessionManager.kt   # Runtime session authentication manager
  │         │    ├── model/
  │         │    │    └── Models.kt                   # LockType & AppInfo data definitions
@@ -148,7 +152,7 @@ Lockeyy/
  │         └── res/
  │              ├── drawable/                        # Lockeyy branding assets & icons
  │              └── values/themes.xml                # Theme.Lockeyy zero-animation styles
- ├── lockeyy-release.apk                             # Signed production-ready release APK (v1.0.0)
+ ├── lockeyy-release.apk                             # Signed release APK (v1.0.0)
  ├── PRIVACY_POLICY.md                               # App store compliant privacy policy
  ├── STORE_SUBMISSION_GUIDE.md                       # Indus Appstore, APKPure & Uptodown guide
  └── build.gradle.kts                                # Modern Android Gradle configuration
@@ -192,9 +196,16 @@ cd Lockeyy
 ## 🔒 Security & Privacy Notice
 
 * **Zero Cloud Dependence**: Lockeyy runs 100% offline. No internet permissions are used for analytics, tracking, or network communication.
-* **Cryptographic Hashing**: All PINs, passwords, and pattern gestures are hashed using **SHA-256** before being written to private app storage.
+* **Hashed Credentials**: PINs and patterns are stored as **SHA-256** hashes in private app storage.
 * **Backup Protected**: `android:allowBackup="false"` is enforced to prevent unauthorized extraction of stored credentials via ADB.
 * **Screen Privacy**: `LockScreenActivity` enforces `WindowManager.LayoutParams.FLAG_SECURE`, preventing screenshots, screen recordings, and task switcher preview snooping.
+
+### Known limitations
+
+* **Set your own PIN or pattern before turning protection on.** Until you do, a built-in default is used.
+* The hashes have no salt and wrong attempts are not limited, so a 4-digit PIN gives basic privacy, not strong security.
+* Someone who can open Android Settings can turn off the accessibility service or uninstall the app. Lock the Settings app too.
+* Some phones stop background services. Exclude Lockeyy from battery optimisation if locking becomes unreliable.
 
 ---
 
@@ -207,5 +218,5 @@ cd Lockeyy
 ---
 
 <div align="center">
-<sub>Engineered with precision for privacy, performance, and aesthetic perfection.</sub>
+<sub>Built for learning about Android security and accessibility services.</sub>
 </div>
